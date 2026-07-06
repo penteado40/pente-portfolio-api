@@ -20,6 +20,7 @@
 - [Authentication](#authentication)
 - [API Reference](#api-reference)
   - [Auth](#auth)
+  - [API Keys](#api-keys)
   - [Contacts](#contacts)
   - [Testimonials](#testimonials)
   - [Field Rules](#field-rules)
@@ -75,11 +76,12 @@ All secrets are supplied via environment variables (never committed). Set these 
 |---|---|
 | `DB_USERNAME` | Postgres username (defaults to `penteportfolio_api_dev`) |
 | `DB_PASSWORD` | Postgres password |
-| `API_KEY` | Shared secret the portfolio frontend sends on submission endpoints |
 | `JWT_SECRET` | HMAC signing secret for admin JWTs (32+ bytes) |
 | `ADMIN_USERNAME` | Admin login username |
 | `ADMIN_PASSWORD_HASH` | BCrypt hash of the admin password |
 | `FRONTEND_ORIGIN` | CORS-allowed origin (defaults to `https://www.felipepenteado.com.br`) |
+
+API keys used by frontend clients are **not** set via config — they're created through the `/api-keys` admin endpoint and stored (hashed) in the database. See [API Keys](#api-keys).
 
 Generate a BCrypt hash for the admin password with any BCrypt tool, e.g.:
 
@@ -95,7 +97,6 @@ Take the hash portion after the `admin:` prefix and set it as `ADMIN_PASSWORD_HA
 
 ```bash
 export DB_PASSWORD=change-me-locally
-export API_KEY=local-dev-api-key
 export JWT_SECRET=local-dev-secret-key-that-is-at-least-32-bytes-long
 export ADMIN_USERNAME=admin
 export ADMIN_PASSWORD_HASH='$2y$05$...'
@@ -103,7 +104,7 @@ export ADMIN_PASSWORD_HASH='$2y$05$...'
 mvn spring-boot:run
 ```
 
-The app starts on `http://localhost:8080`.
+The app starts on `http://localhost:8080`. On first run there are no API keys yet — log in as admin and create one (see [Bootstrapping an API key](#api-keys)) before wiring up the frontend.
 
 ---
 
@@ -123,8 +124,8 @@ Swagger UI itself is public, but invoking protected endpoints from it still requ
 
 There are two independent auth mechanisms:
 
-- **API key** (`X-API-Key` header) — required on the public submission endpoints (`POST /contacts`, `POST /testimonials`). Proves the request came from the portfolio frontend; these endpoints are also rate-limited to 5 requests/minute per IP.
-- **Admin JWT** (`Authorization: Bearer <token>`) — required on every other endpoint (listing, viewing, approving, deleting). Obtained via `POST /auth/login`, valid for 1 hour, no refresh tokens.
+- **API key** (`X-API-Key` header) — required on the public submission endpoints (`POST /contacts`, `POST /testimonials`). Proves the request came from a known frontend client; these endpoints are also rate-limited to 5 requests/minute per IP. Keys are created and revoked through the admin-only `/api-keys` endpoints — see below.
+- **Admin JWT** (`Authorization: Bearer <token>`) — required on every other endpoint (listing, viewing, approving, deleting, managing API keys). Obtained via `POST /auth/login`, valid for 1 hour, no refresh tokens.
 
 ---
 
@@ -145,6 +146,62 @@ There are two independent auth mechanisms:
 ```json
 { "token": "eyJhbGciOiJIUzI1NiJ9..." }
 ```
+
+---
+
+### API Keys
+
+API keys are how frontend clients authenticate on the submission endpoints. Keys are stored hashed (SHA-256) — the plaintext value is only ever shown once, at creation time.
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `POST` | `/api-keys` | JWT | Create a new API key, returns the plaintext value once |
+| `GET` | `/api-keys` | JWT | List all keys (label, revoked state, createdAt — never the value) |
+| `DELETE` | `/api-keys/{id}` | JWT | Revoke a key |
+
+**Request body** (create):
+```json
+{ "label": "portfolio-frontend-prod" }
+```
+
+**Response** (create only — the `value` is never retrievable again after this):
+```json
+{
+  "id": 1,
+  "label": "portfolio-frontend-prod",
+  "value": "9f2c1a...64-hex-chars",
+  "createdAt": "2026-07-06T10:00:00Z"
+}
+```
+
+**Response shape** (list):
+```json
+{
+  "id": 1,
+  "label": "portfolio-frontend-prod",
+  "revoked": false,
+  "createdAt": "2026-07-06T10:00:00Z"
+}
+```
+
+A duplicate `label` returns `409 Conflict`.
+
+#### Bootstrapping an API key
+
+There's no default/seed key — on a fresh database, log in as admin and create the first one:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"your-password-here"}' | jq -r .token)
+
+curl -X POST http://localhost:8080/api-keys \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"label":"portfolio-frontend-prod"}'
+```
+
+Copy the `value` from the response into the frontend's config as the `X-API-Key` header — it won't be shown again. If it's lost, revoke that key and create a new one.
 
 ---
 
@@ -245,7 +302,8 @@ All errors return a consistent JSON envelope:
 | `400` | Validation failure, malformed JSON, missing/invalid field |
 | `401` | Missing/invalid API key, missing/invalid/expired JWT, wrong login credentials |
 | `403` | Authenticated but not authorized for the resource |
-| `404` | Contact or testimonial not found |
+| `404` | Contact, testimonial, or API key not found |
+| `409` | Duplicate API key label |
 | `429` | Rate limit exceeded on a submission endpoint |
 | `500` | Unexpected server error |
 
@@ -259,7 +317,7 @@ mvn test
 
 The test suite covers:
 
-- **Unit tests** — `JwtService` (token generation/validation/expiry/tampering) and `RateLimiterService` (per-IP bucket limits), isolated with no Spring context
+- **Unit tests** — `JwtService` (token generation/validation/expiry/tampering), `RateLimiterService` (per-IP bucket limits), `ApiKeyGenerator` (hashing/uniqueness), and `ApiKeyService` (creation, revocation, validation), isolated with no Spring context
 - **Controller tests** — slice tests using `@WebMvcTest`, exercising the real security filter chain (API key, JWT, validation, error envelope)
 - **Repository tests** — integration tests with H2 in-memory database
 

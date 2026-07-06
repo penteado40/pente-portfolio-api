@@ -60,6 +60,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.TOO_MANY_REQUESTS, "Too many requests", ex.getMessage());
     }
 
+    @ExceptionHandler(DuplicateApiKeyLabelException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateApiKeyLabel(DuplicateApiKeyLabelException ex) {
+        return build(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", "An unexpected error occurred");

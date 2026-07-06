@@ -1,6 +1,6 @@
 package com.felipepenteado.portfolioapi.security;
 
-import com.felipepenteado.portfolioapi.config.ApiKeyProperties;
+import com.felipepenteado.portfolioapi.apikey.ApiKeyService;
 import com.felipepenteado.portfolioapi.exception.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
@@ -8,8 +8,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,13 +23,13 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
     private static final String API_KEY_HEADER = "X-API-Key";
 
-    private final ApiKeyProperties apiKeyProperties;
+    private final ApiKeyService apiKeyService;
     private final RateLimiterService rateLimiterService;
     private final ObjectMapper objectMapper;
 
-    public ApiKeyAuthFilter(ApiKeyProperties apiKeyProperties, RateLimiterService rateLimiterService,
+    public ApiKeyAuthFilter(ApiKeyService apiKeyService, RateLimiterService rateLimiterService,
             ObjectMapper objectMapper) {
-        this.apiKeyProperties = apiKeyProperties;
+        this.apiKeyService = apiKeyService;
         this.rateLimiterService = rateLimiterService;
         this.objectMapper = objectMapper;
     }
@@ -51,7 +49,7 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
         }
 
         String providedKey = request.getHeader(API_KEY_HEADER);
-        if (!isValidApiKey(providedKey)) {
+        if (!apiKeyService.isValid(providedKey)) {
             writeError(response, HttpStatus.UNAUTHORIZED, "Unauthorized", "Missing or invalid API key");
             return;
         }
@@ -65,15 +63,6 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
     private boolean isSubmissionEndpoint(HttpServletRequest request) {
         String path = request.getRequestURI();
         return "POST".equals(request.getMethod()) && ("/contacts".equals(path) || "/testimonials".equals(path));
-    }
-
-    private boolean isValidApiKey(String providedKey) {
-        if (providedKey == null) {
-            return false;
-        }
-        byte[] provided = providedKey.getBytes(StandardCharsets.UTF_8);
-        byte[] expected = apiKeyProperties.value().getBytes(StandardCharsets.UTF_8);
-        return MessageDigest.isEqual(provided, expected);
     }
 
     private void writeError(HttpServletResponse response, HttpStatus status, String error, String message)

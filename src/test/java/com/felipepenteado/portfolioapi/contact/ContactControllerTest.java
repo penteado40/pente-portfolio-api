@@ -11,8 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.felipepenteado.portfolioapi.apikey.ApiKeyService;
 import com.felipepenteado.portfolioapi.config.AdminProperties;
-import com.felipepenteado.portfolioapi.config.ApiKeyProperties;
 import com.felipepenteado.portfolioapi.config.CorsConfig;
 import com.felipepenteado.portfolioapi.config.CorsProperties;
 import com.felipepenteado.portfolioapi.config.JwtProperties;
@@ -27,6 +27,7 @@ import com.felipepenteado.portfolioapi.security.JwtService;
 import com.felipepenteado.portfolioapi.security.RateLimiterService;
 import java.time.Instant;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -40,7 +41,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import({SecurityConfig.class, CorsConfig.class, ApiKeyAuthFilter.class, JwtAuthFilter.class,
         JsonAuthenticationEntryPoint.class, JsonAccessDeniedHandler.class, JwtService.class,
         RateLimiterService.class})
-@EnableConfigurationProperties({ApiKeyProperties.class, JwtProperties.class, AdminProperties.class,
+@EnableConfigurationProperties({JwtProperties.class, AdminProperties.class,
         RateLimitProperties.class, CorsProperties.class})
 class ContactControllerTest {
 
@@ -56,8 +57,16 @@ class ContactControllerTest {
     @MockitoBean
     private ContactService contactService;
 
+    @MockitoBean
+    private ApiKeyService apiKeyService;
+
     private String adminToken() {
         return "Bearer " + jwtService.generateToken("admin");
+    }
+
+    @BeforeEach
+    void setUpApiKey() {
+        given(apiKeyService.isValid("test-api-key")).willReturn(true);
     }
 
     @Test

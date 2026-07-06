@@ -5,8 +5,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.felipepenteado.portfolioapi.apikey.ApiKeyService;
 import com.felipepenteado.portfolioapi.config.AdminProperties;
-import com.felipepenteado.portfolioapi.config.ApiKeyProperties;
 import com.felipepenteado.portfolioapi.config.CorsConfig;
 import com.felipepenteado.portfolioapi.config.CorsProperties;
 import com.felipepenteado.portfolioapi.config.JwtProperties;
@@ -24,13 +24,14 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = AuthController.class)
 @Import({SecurityConfig.class, CorsConfig.class, ApiKeyAuthFilter.class, JwtAuthFilter.class,
         JsonAuthenticationEntryPoint.class, JsonAccessDeniedHandler.class, JwtService.class,
         RateLimiterService.class, AuthService.class})
-@EnableConfigurationProperties({ApiKeyProperties.class, JwtProperties.class, AdminProperties.class,
+@EnableConfigurationProperties({JwtProperties.class, AdminProperties.class,
         RateLimitProperties.class, CorsProperties.class})
 class AuthControllerTest {
 
@@ -39,6 +40,9 @@ class AuthControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private ApiKeyService apiKeyService;
 
     @Test
     void loginWithValidCredentialsReturnsAToken() throws Exception {

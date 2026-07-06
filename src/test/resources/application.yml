@@ -1,6 +1,4 @@
 app:
-  api-key:
-    value: test-api-key
   jwt:
     secret: test-secret-key-that-is-at-least-32-bytes-long-for-hs256
     expiration-ms: 3600000
