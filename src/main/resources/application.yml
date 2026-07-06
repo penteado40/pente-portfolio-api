@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: pente-portfolio-api
+  datasource:
+    url: jdbc:postgresql://localhost:5432/penteportfolio_api_db
+    username: ${DB_USERNAME:penteportfolio_api_dev}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+app:
+  api-key:
+    value: ${API_KEY}
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: 3600000
+  admin:
+    username: ${ADMIN_USERNAME}
+    password-hash: ${ADMIN_PASSWORD_HASH}
+  rate-limit:
+    capacity: 5
+    refill-period-seconds: 60
+  cors:
+    allowed-origin: ${FRONTEND_ORIGIN:https://www.felipepenteado.com.br}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

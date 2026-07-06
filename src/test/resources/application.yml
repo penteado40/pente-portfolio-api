@@ -1,0 +1,26 @@
+app:
+  api-key:
+    value: test-api-key
+  jwt:
+    secret: test-secret-key-that-is-at-least-32-bytes-long-for-hs256
+    expiration-ms: 3600000
+  admin:
+    username: admin
+    # bcrypt hash of "admin-password", used only in tests
+    password-hash: "$2y$05$ohSetuNY6VNDRqYJP44D4enegpiVz3oOWJTEl8oV5ed2eJuOCRpWe"
+  rate-limit:
+    capacity: 5
+    refill-period-seconds: 60
+  cors:
+    allowed-origin: https://www.felipepenteado.com.br
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:test;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    database-platform: org.hibernate.dialect.H2Dialect
